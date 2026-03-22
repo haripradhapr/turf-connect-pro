@@ -1,12 +1,14 @@
 import { TURF_CONFIG } from "@/lib/constants";
 import heroImage from "@/assets/hero-turf.jpg";
-import { MapPin, Clock, IndianRupee, Phone, ChevronDown } from "lucide-react";
+import { MapPin, Clock, IndianRupee, Phone, ChevronDown, Instagram } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
 
   return (
     <div className="min-h-screen bg-background">
@@ -19,11 +21,22 @@ export default function LandingPage() {
             </div>
             <span className="font-bold text-lg tracking-tight">{TURF_CONFIG.name}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/admin")}>
-              Admin
-            </Button>
-            <Button size="sm" onClick={() => navigate("/book")} className="active:scale-[0.97] transition-transform">
+          <div className="flex items-center gap-2">
+            {user ? (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => signOut()}>
+                  Logout
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => navigate("/admin")}>
+                  Admin
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => navigate("/auth")}>
+                Login
+              </Button>
+            )}
+            <Button size="sm" onClick={() => navigate(user ? "/book" : "/auth")} className="active:scale-[0.97] transition-transform">
               Book Now
             </Button>
           </div>
@@ -33,7 +46,7 @@ export default function LandingPage() {
       {/* Hero */}
       <section className="relative pt-16 overflow-hidden">
         <div className="absolute inset-0 mt-16">
-          <img src={heroImage} alt="Arun Turf" className="w-full h-full object-cover" />
+          <img src={heroImage} alt="Arun Turf - Cricket and Football ground in Tharamangalam" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-foreground/90 via-foreground/50 to-foreground/20" />
         </div>
         <div className="relative container flex flex-col items-start justify-end min-h-[85vh] pb-16 pt-32">
@@ -47,12 +60,12 @@ export default function LandingPage() {
               <span className="text-secondary">Your Turf.</span>
             </h1>
             <p className="text-primary-foreground/80 text-base sm:text-lg mb-8 max-w-md leading-relaxed">
-              Book your slot at {TURF_CONFIG.name} — premium turf for Football & Cricket in {TURF_CONFIG.location}.
+              Book your slot at {TURF_CONFIG.name} — premium turf for Football & Cricket at RVA Cricket Ground, {TURF_CONFIG.location}.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Button
                 size="lg"
-                onClick={() => navigate("/book")}
+                onClick={() => navigate(user ? "/book" : "/auth")}
                 className="text-base px-8 active:scale-[0.97] transition-transform shadow-lg shadow-primary/25"
               >
                 Book a Slot — {TURF_CONFIG.currency}{TURF_CONFIG.pricePerSlot}/hr
@@ -82,7 +95,7 @@ export default function LandingPage() {
             {[
               { icon: Clock, title: "Open Daily", desc: "6:00 AM – 10:00 PM", delay: 0 },
               { icon: IndianRupee, title: `${TURF_CONFIG.currency}${TURF_CONFIG.pricePerSlot}/hour`, desc: "Flat rate, no hidden charges", delay: 80 },
-              { icon: MapPin, title: TURF_CONFIG.location, desc: "Easy access, ample parking", delay: 160 },
+              { icon: MapPin, title: TURF_CONFIG.location, desc: TURF_CONFIG.address, delay: 160 },
               { icon: Phone, title: "Call Us", desc: TURF_CONFIG.phone, delay: 240 },
             ].map(({ icon: Icon, title, desc, delay }) => (
               <ScrollReveal key={title} delay={delay}>
@@ -116,7 +129,7 @@ export default function LandingPage() {
                   <p className="text-muted-foreground text-sm">
                     {sport === "Football" ? "5-a-side or 7-a-side matches" : "Full pitch for nets & matches"}
                   </p>
-                  <Button className="mt-4 active:scale-[0.97] transition-transform" onClick={() => navigate("/book")}>
+                  <Button className="mt-4 active:scale-[0.97] transition-transform" onClick={() => navigate(user ? "/book" : "/auth")}>
                     Book {sport}
                   </Button>
                 </div>
@@ -130,7 +143,8 @@ export default function LandingPage() {
       <section className="py-20 bg-background">
         <div className="container">
           <ScrollReveal>
-            <h2 className="text-2xl sm:text-3xl font-bold text-center mb-8 tracking-tight">Find Us</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-center mb-2 tracking-tight">Find Us</h2>
+            <p className="text-muted-foreground text-center mb-8 text-sm">{TURF_CONFIG.address}</p>
           </ScrollReveal>
           <ScrollReveal delay={100}>
             <div className="rounded-xl overflow-hidden shadow-lg border border-border/50 max-w-4xl mx-auto aspect-video">
@@ -142,8 +156,18 @@ export default function LandingPage() {
                 allowFullScreen
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
-                title="Location"
+                title="RVA Cricket Ground - Arun Turf Location"
               />
+            </div>
+            <div className="text-center mt-4">
+              <a
+                href={TURF_CONFIG.mapDirectionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-primary font-medium hover:underline text-sm"
+              >
+                <MapPin className="w-4 h-4" /> Get Directions on Google Maps
+              </a>
             </div>
           </ScrollReveal>
         </div>
@@ -151,7 +175,17 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="py-8 bg-foreground text-primary-foreground">
-        <div className="container text-center">
+        <div className="container text-center space-y-3">
+          <div className="flex items-center justify-center gap-4">
+            <a
+              href={TURF_CONFIG.instagram}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-primary-foreground/70 hover:text-primary-foreground transition-colors text-sm"
+            >
+              <Instagram className="w-4 h-4" /> Follow us on Instagram
+            </a>
+          </div>
           <p className="text-sm opacity-70">
             © {new Date().getFullYear()} {TURF_CONFIG.name}, {TURF_CONFIG.location}. All rights reserved.
           </p>

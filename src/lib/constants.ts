@@ -1,13 +1,16 @@
 export const TURF_CONFIG = {
   name: "ARUN TURF",
-  location: "Tharamangalam",
+  location: "Tharamangalam, Tamil Nadu",
   sports: ["Football", "Cricket"],
-  operatingHours: { start: 6, end: 22 }, // 6 AM to 10 PM
-  slotDuration: 60, // minutes
+  operatingHours: { start: 6, end: 22 },
+  slotDuration: 60,
   pricePerSlot: 1000,
   currency: "₹",
   phone: "+91 98765 43210",
-  mapUrl: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d15659.9!2d77.98!3d11.7!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bab3c!2sTharamangalam!5e0!3m2!1sen!2sin!4v1",
+  instagram: "https://www.instagram.com/reel/DCTkvi7yfdG/",
+  mapUrl: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3912.0!2d77.98!3d11.7!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3ba8f3a0!2sRVA+Cricket+Ground!5e0!3m2!1sen!2sin!4v1",
+  mapDirectionsUrl: "https://maps.app.goo.gl/gEFYE5t7RkVm5ev29",
+  address: "MXQ5+78C, Tharamangalam, Tamil Nadu 636502, India",
 };
 
 export type SlotStatus = "available" | "booked" | "blocked";
@@ -20,15 +23,16 @@ export interface TimeSlot {
 
 export interface Booking {
   id: string;
-  customerName: string;
+  user_id: string | null;
+  customer_name: string;
   phone: string;
   date: string;
-  timeSlot: string;
+  time_slot: string;
   sport: string;
   amount: number;
-  paymentStatus: "paid" | "unpaid";
-  bookingStatus: "pending" | "confirmed" | "cancelled";
-  createdAt: string;
+  payment_status: "paid" | "unpaid";
+  booking_status: "pending" | "confirmed" | "cancelled";
+  created_at: string;
 }
 
 export function generateTimeSlots(
