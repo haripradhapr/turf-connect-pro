@@ -1,92 +1,92 @@
-// In-memory store (will be replaced with Supabase later)
-import { Booking } from "./constants";
+import { supabase } from "@/integrations/supabase/client";
+import type { Booking } from "./constants";
 
-const STORAGE_KEY = "arun_turf_bookings";
-const BLOCKED_KEY = "arun_turf_blocked";
-
-function getBookings(): Booking[] {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  } catch {
-    return [];
-  }
+export async function getBookingsForDate(date: string): Promise<Booking[]> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("*")
+    .eq("date", date)
+    .neq("booking_status", "cancelled");
+  if (error) throw error;
+  return (data || []) as unknown as Booking[];
 }
 
-function saveBookings(bookings: Booking[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings));
+export async function getAllBookings(): Promise<Booking[]> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data || []) as unknown as Booking[];
 }
 
-export function getBlockedSlots(): Record<string, string[]> {
-  try {
-    return JSON.parse(localStorage.getItem(BLOCKED_KEY) || "{}");
-  } catch {
-    return {};
-  }
+export async function getBlockedSlots(date: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("blocked_slots")
+    .select("time_slot")
+    .eq("date", date);
+  if (error) throw error;
+  return (data || []).map((r) => r.time_slot);
 }
 
-export function setBlockedSlots(date: string, slots: string[]) {
-  const all = getBlockedSlots();
-  all[date] = slots;
-  localStorage.setItem(BLOCKED_KEY, JSON.stringify(all));
+export async function addBooking(booking: Omit<Booking, "id" | "created_at">): Promise<Booking> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .insert({
+      customer_name: booking.customer_name,
+      phone: booking.phone,
+      date: booking.date,
+      time_slot: booking.time_slot,
+      sport: booking.sport,
+      amount: booking.amount,
+      payment_status: booking.payment_status,
+      booking_status: booking.booking_status,
+      user_id: booking.user_id,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as unknown as Booking;
 }
 
-export function getBookingsForDate(date: string): Booking[] {
-  return getBookings().filter((b) => b.date === date && b.bookingStatus !== "cancelled");
+export async function updateBookingStatus(id: string, status: Booking["booking_status"]) {
+  const { error } = await supabase
+    .from("bookings")
+    .update({ booking_status: status })
+    .eq("id", id);
+  if (error) throw error;
 }
 
-export function getAllBookings(): Booking[] {
-  return getBookings();
+export async function updatePaymentStatus(id: string, status: Booking["payment_status"]) {
+  const updates: Record<string, string> = { payment_status: status };
+  if (status === "paid") updates.booking_status = "confirmed";
+  const { error } = await supabase
+    .from("bookings")
+    .update(updates)
+    .eq("id", id);
+  if (error) throw error;
 }
 
-export function addBooking(booking: Omit<Booking, "id" | "createdAt">): Booking {
-  const bookings = getBookings();
-  const exists = bookings.some(
-    (b) => b.date === booking.date && b.timeSlot === booking.timeSlot && b.bookingStatus !== "cancelled"
-  );
-  if (exists) throw new Error("Slot already booked");
-
-  const newBooking: Booking = {
-    ...booking,
-    id: crypto.randomUUID(),
-    createdAt: new Date().toISOString(),
-  };
-  bookings.push(newBooking);
-  saveBookings(bookings);
-  return newBooking;
+export async function addBlockedSlot(date: string, timeSlot: string) {
+  const { error } = await supabase
+    .from("blocked_slots")
+    .insert({ date, time_slot: timeSlot });
+  if (error) throw error;
 }
 
-export function updateBookingStatus(id: string, status: Booking["bookingStatus"]) {
-  const bookings = getBookings();
-  const idx = bookings.findIndex((b) => b.id === id);
-  if (idx >= 0) {
-    bookings[idx].bookingStatus = status;
-    saveBookings(bookings);
-  }
+export async function removeBlockedSlot(date: string, timeSlot: string) {
+  const { error } = await supabase
+    .from("blocked_slots")
+    .delete()
+    .eq("date", date)
+    .eq("time_slot", timeSlot);
+  if (error) throw error;
 }
 
-export function updatePaymentStatus(id: string, status: Booking["paymentStatus"]) {
-  const bookings = getBookings();
-  const idx = bookings.findIndex((b) => b.id === id);
-  if (idx >= 0) {
-    bookings[idx].paymentStatus = status;
-    if (status === "paid") bookings[idx].bookingStatus = "confirmed";
-    saveBookings(bookings);
-  }
-}
-
-// Admin auth (simple, will be replaced with proper auth)
-const ADMIN_KEY = "arun_turf_admin";
-export function isAdminLoggedIn(): boolean {
-  return sessionStorage.getItem(ADMIN_KEY) === "true";
-}
-export function adminLogin(email: string, password: string): boolean {
-  // Demo credentials
-  if (email === "admin@arunturf.com" && password === "admin123") {
-    sessionStorage.setItem(ADMIN_KEY, "true");
-    return true;
-  }
-  return false;
-}
-export function adminLogout() {
-  sessionStorage.removeItem(ADMIN_KEY);
+export async function isAdmin(userId: string): Promise<boolean> {
+  const { data } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  return !!data;
 }

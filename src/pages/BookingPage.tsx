@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -7,14 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TURF_CONFIG, generateTimeSlots, formatDate, type TimeSlot } from "@/lib/constants";
 import { getBookingsForDate, getBlockedSlots, addBooking } from "@/lib/booking-store";
+import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { ScrollReveal } from "@/components/ScrollReveal";
 
 type Step = "date" | "slot" | "details";
 
 export default function BookingPage() {
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const [step, setStep] = useState<Step>("date");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
@@ -23,12 +24,30 @@ export default function BookingPage() {
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [slots, setSlots] = useState<TimeSlot[]>([]);
+
+  // Redirect to auth if not logged in
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/auth");
+    }
+  }, [user, authLoading, navigate]);
 
   const dateStr = selectedDate ? formatDate(selectedDate) : "";
-  const bookings = dateStr ? getBookingsForDate(dateStr) : [];
-  const blocked = dateStr ? (getBlockedSlots()[dateStr] || []) : [];
-  const bookedSlots = bookings.map((b) => b.timeSlot);
-  const slots = generateTimeSlots(bookedSlots, blocked);
+
+  // Load slots when date changes
+  useEffect(() => {
+    if (!dateStr) { setSlots([]); return; }
+    async function loadSlots() {
+      const [bookings, blocked] = await Promise.all([
+        getBookingsForDate(dateStr),
+        getBlockedSlots(dateStr),
+      ]);
+      const bookedSlotKeys = bookings.map((b) => b.time_slot);
+      setSlots(generateTimeSlots(bookedSlotKeys, blocked));
+    }
+    loadSlots();
+  }, [dateStr]);
 
   const phoneRegex = /^[6-9]\d{9}$/;
 
@@ -44,31 +63,38 @@ export default function BookingPage() {
     setStep("details");
   }
 
-  function handleBook() {
+  async function handleBook() {
     if (!name.trim()) { toast.error("Please enter your name"); return; }
     if (!phoneRegex.test(phone)) { toast.error("Enter a valid 10-digit Indian phone number"); return; }
-    if (!selectedDate || !selectedSlot) return;
+    if (!selectedDate || !selectedSlot || !user) return;
 
     setLoading(true);
-    setTimeout(() => {
-      try {
-        addBooking({
-          customerName: name.trim(),
-          phone,
-          date: dateStr,
-          timeSlot: `${selectedSlot.hour}:00`,
-          sport: selectedSport,
-          amount: TURF_CONFIG.pricePerSlot,
-          paymentStatus: "unpaid",
-          bookingStatus: "pending",
-        });
-        setConfirmed(true);
-        toast.success("Booking confirmed!");
-      } catch (e: any) {
-        toast.error(e.message || "Booking failed");
-      }
-      setLoading(false);
-    }, 800);
+    try {
+      await addBooking({
+        customer_name: name.trim(),
+        phone,
+        date: dateStr,
+        time_slot: `${selectedSlot.hour}:00`,
+        sport: selectedSport,
+        amount: TURF_CONFIG.pricePerSlot,
+        payment_status: "unpaid",
+        booking_status: "pending",
+        user_id: user.id,
+      });
+      setConfirmed(true);
+      toast.success("Booking confirmed!");
+    } catch (e: any) {
+      toast.error(e.message || "Booking failed");
+    }
+    setLoading(false);
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   if (confirmed) {
@@ -97,7 +123,6 @@ export default function BookingPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50">
         <div className="container flex items-center h-14 gap-3">
           <Button variant="ghost" size="icon" onClick={() => step === "date" ? navigate("/") : setStep(step === "details" ? "slot" : "date")} className="active:scale-[0.95] transition-transform">
@@ -120,7 +145,6 @@ export default function BookingPage() {
       </header>
 
       <div className="container py-6 max-w-lg mx-auto">
-        {/* Sport Selector */}
         <div className="flex gap-2 mb-6">
           {TURF_CONFIG.sports.map((sport) => (
             <button
@@ -137,7 +161,6 @@ export default function BookingPage() {
           ))}
         </div>
 
-        {/* Step 1: Date */}
         {step === "date" && (
           <div style={{ animation: "fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards" }}>
             <h2 className="text-xl font-bold mb-4">Select Date</h2>
@@ -153,7 +176,6 @@ export default function BookingPage() {
           </div>
         )}
 
-        {/* Step 2: Time Slot */}
         {step === "slot" && (
           <div style={{ animation: "fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards" }}>
             <h2 className="text-xl font-bold mb-1">Select Time</h2>
@@ -186,7 +208,6 @@ export default function BookingPage() {
           </div>
         )}
 
-        {/* Step 3: Details */}
         {step === "details" && (
           <div style={{ animation: "fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards" }}>
             <h2 className="text-xl font-bold mb-1">Your Details</h2>
